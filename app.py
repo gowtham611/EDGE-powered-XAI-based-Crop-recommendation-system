@@ -44,21 +44,42 @@ def predict_with_explanation(N, P, K, temperature, humidity, ph, rainfall):
     input_data = pd.DataFrame([[N, P, K, temperature, humidity, ph, rainfall]], columns=feature_names)
     
     # Perform prediction using the model
-    pred = model.predict(input_data)[0]
-    label = CROP_LABELS[pred] if isinstance(pred, int) else pred  # Assuming CROP_LABELS maps to crop names
+    pred = int(model.predict(input_data)[0])
+    # Map the prediction to the crop label
+    label = CROP_LABELS[pred].strip()
     
     # SHAP explanation for the input data
     shap_values = explainer.shap_values(input_data)
-    shap_value = shap_values[0]  # We are explaining the first instance
 
-    # Generate SHAP explanation as text (no plot)
+    # Check the type of shap_values and handle accordingly
+    #print("shap_values type:", type(shap_values))
+    #if isinstance(shap_values, list):
+    #    print("shap_values[pred] shape:", np.shape(shap_values[pred]))
+    #    print("shap_values[pred][0] shape:", np.shape(shap_values[pred][0]))
+    #else:
+    #    print("shap_values shape:", np.shape(shap_values))
+    #    print("shap_values[0] shape:", np.shape(shap_values[0]))
+    
+    shap_value = shap_values[0][:, pred]  # shape: (7,)
+
+    # Generate SHAP bar plot and save as image
+    plt.figure(figsize=(8, 4))
+    shap.bar_plot(shap_value, feature_names=feature_names, show=False)
+    plot_path = "plotsave/shap_explanation.png"
+    plt.savefig(plot_path, bbox_inches="tight")
+    plt.close()
+
+    # Generate SHAP explanation as text
     explanation = f"Explanation for predicted crop: {label}\n"
     
     # Loop through each feature to display its contribution (positive or negative)
-    for feature, shap_val in zip(feature_names, shap_value.values):
+    for feature, shap_val in zip(feature_names, shap_value):
         explanation += f"{feature}: {'Increased' if shap_val > 0 else 'Decreased'} by {abs(shap_val):.4f}\n"
-
-    return explanation, shap_value
+    
+    # Check terminal output for debugging
+    print(explanation)
+    # Return the explanation and the path to the SHAP plot
+    return label, plot_path
 
 
 
@@ -86,4 +107,4 @@ demo = gr.Interface(
     description="Predict the best crop and see which features contributed most to the prediction."
 )
 
-demo.launch()
+demo.launch(share=True)  # Set share=True to allow public access
